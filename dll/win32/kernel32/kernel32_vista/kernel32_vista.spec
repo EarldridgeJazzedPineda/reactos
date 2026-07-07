@@ -66,3 +66,7 @@
 @ stdcall TrySubmitThreadpoolCallback(ptr ptr ptr)
 @ stdcall FreeLibraryWhenCallbackReturns(ptr ptr) ntdll_vista.TpCallbackUnloadDllOnCompletion
 @ stdcall GetProductInfo(long long long long ptr) ntdll_vista.RtlGetProductInfo
+
+@ stdcall GetProcessDEPPolicy(long ptr ptr) # Also in Windows XP SP3
+@ stdcall GetSystemDEPPolicy()              # Also in Windows XP SP3
+@ stdcall SetProcessDEPPolicy(long)         # Also in Windows XP SP3

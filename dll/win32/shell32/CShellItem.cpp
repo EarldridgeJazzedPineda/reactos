@@ -336,6 +336,39 @@ HRESULT WINAPI SHCreateShellItem(PCIDLIST_ABSOLUTE pidlParent,
     return hr;
 }
 
+#if DLL_EXPORT_VERSION >= _WIN32_WINNT_VISTA
+HRESULT WINAPI SHCreateItemFromIDList(PCIDLIST_ABSOLUTE pidl, REFIID riid, void **ppv)
+{
+    IShellItem *psi;
+    HRESULT hr = SHCreateShellItem(NULL, NULL, pidl, &psi);
+    if (ppv)
+      *ppv = NULL;
+    if (SUCCEEDED(hr))
+    {
+        hr = psi->QueryInterface(riid, ppv);
+        psi->Release();
+    }
+    return hr;
+}
+
+HRESULT WINAPI SHCreateItemFromParsingName(PCWSTR pszPath,
+    IBindCtx *pbc, REFIID riid, void **ppv)
+{
+    LPITEMIDLIST pidl;
+    HRESULT ret;
+
+    *ppv = NULL;
+
+    ret = SHParseDisplayName(pszPath, pbc, &pidl, 0, NULL);
+    if(SUCCEEDED(ret))
+    {
+        ret = SHCreateItemFromIDList(pidl, riid, ppv);
+        ILFree(pidl);
+    }
+    return ret;
+}
+#endif
+
 class CShellItemArray :
     public CComCoClass<CShellItemArray, &CLSID_NULL>,
     public CComObjectRootEx<CComMultiThreadModelNoCS>,
@@ -430,3 +463,32 @@ SHCreateShellItemArrayFromDataObject(_In_ IDataObject *pdo, _In_ REFIID riid, _O
 {
     return ShellObjectCreatorInit<CShellItemArray>(pdo, riid, ppv);
 }
+
+#if DLL_EXPORT_VERSION >= _WIN32_WINNT_VISTA
+EXTERN_C HRESULT WINAPI SHGetPropertyStoreFromParsingName(const WCHAR *path, IBindCtx *pbc, GETPROPERTYSTOREFLAGS flags,
+    REFIID riid, void **ppv)
+{
+    IShellItem2 *item;
+    HRESULT hr;
+
+    TRACE("(%s %p %#x %p %p)\n", debugstr_w(path), pbc, flags, riid, ppv);
+
+#if __REACTOS__
+    hr = SHCreateItemFromParsingName(path, pbc, IID_IShellItem2, (void **)&item);
+#else
+    hr = SHCreateItemFromParsingName(path, pbc, &IID_IShellItem2, (void **)&item);
+#endif
+    if(SUCCEEDED(hr))
+    {
+#if __REACTOS__
+        hr = item->GetPropertyStore(flags, riid, ppv);
+        item->Release();
+#else
+        hr = IShellItem2_GetPropertyStore(item, flags, riid, ppv);
+        IShellItem2_Release(item);
+#endif
+    }
+
+    return hr;
+}
+#endif
